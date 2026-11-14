@@ -4,6 +4,7 @@ import { Sparkles, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import type { Festival } from "@shared/schema";
 import { useAuth } from "@/hooks/useAuth";
+import { getEventDateForTimezone } from "@/lib/gaurabdaCalendar";
 
 export default function FestivalBanner() {
   const [, setLocation] = useLocation();
@@ -24,19 +25,23 @@ export default function FestivalBanner() {
   const now = new Date();
   const todayStr = now.toLocaleDateString('en-CA', { timeZone: userTimezone }); // YYYY-MM-DD format
 
-  // Find today's festivals
-  const todaysFestivals = upcomingFestivals.filter(f => f.date === todayStr);
-  
+  // Find today's festivals using timezone-aware dates
+  const todaysFestivals = upcomingFestivals.filter(f => {
+    const tzDate = getEventDateForTimezone(f.name, userTimezone) || f.date;
+    return tzDate === todayStr;
+  });
+
   // Determine what to show: today's events or nearest upcoming
   const festivalsToShow = todaysFestivals.length > 0 ? todaysFestivals : [upcomingFestivals[0]];
   const isShowingToday = todaysFestivals.length > 0;
   const hasMultiple = festivalsToShow.length > 1;
-  
+
   // Current festival to display
   const currentFestival = festivalsToShow[currentIndex % festivalsToShow.length];
 
-  // Calculate days remaining for non-today events
-  const festivalDate = new Date(currentFestival.date + 'T00:00:00');
+  // Calculate days remaining using timezone-correct date
+  const tzDateStr = getEventDateForTimezone(currentFestival.name, userTimezone) || currentFestival.date;
+  const festivalDate = new Date(tzDateStr + 'T00:00:00');
   const todayInUserTz = new Date(now.toLocaleString('en-US', { timeZone: userTimezone }));
   const festivalInUserTz = new Date(festivalDate.toLocaleString('en-US', { timeZone: userTimezone }));
   const todayStart = new Date(todayInUserTz.getFullYear(), todayInUserTz.getMonth(), todayInUserTz.getDate());

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { getEventDateForTimezone } from "@/lib/gaurabdaCalendar";
 
 interface Festival {
     id: number;
@@ -421,7 +422,8 @@ export default function EventDetail() {
     const suggestedVideos = festivalDetails?.videos || acharya?.videos || null;
 
     const userTimezone = user?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const festivalDate = new Date(festival.date + 'T00:00:00');
+    const tzDate = getEventDateForTimezone(festival.name, userTimezone) || festival.date;
+    const festivalDate = new Date(tzDate + 'T00:00:00');
     const formattedDate = festivalDate.toLocaleDateString('en-US', {
         weekday: 'long',
         year: 'numeric',

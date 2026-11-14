@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/useAuth";
+import { getEventDateForTimezone } from "@/lib/gaurabdaCalendar";
 import LocationSelector from "@/components/LocationSelector";
 import {
     Sheet,
@@ -181,20 +182,22 @@ export default function Calendar() {
         return days;
     }, [startingDayOfWeek, daysInMonth]);
 
-    // Group festivals by date (excluding Ekadasis)
+    const userTimezone = user?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    // Group festivals by date (excluding Ekadasis), using timezone-correct dates
     const festivalsByDate = useMemo(() => {
         const map = new Map<string, Festival[]>();
         festivals
             .filter(f => !f.name.toLowerCase().includes('ekadasi') && !f.name.toLowerCase().includes('ekādaśī'))
             .forEach(festival => {
-                const dateKey = festival.date;
+                const dateKey = getEventDateForTimezone(festival.name, userTimezone) || festival.date;
                 if (!map.has(dateKey)) {
                     map.set(dateKey, []);
                 }
                 map.get(dateKey)!.push(festival);
             });
         return map;
-    }, [festivals]);
+    }, [festivals, userTimezone]);
 
     // Get events for a specific day
     const getEventsForDay = (day: number) => {
