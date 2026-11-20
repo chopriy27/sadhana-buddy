@@ -481,12 +481,29 @@ export function normalizeEventName(name: string): string {
   if (n.startsWith('fasting for ')) {
     return n.replace('fasting for ', '');
   }
+  // Gaurabda format: "X: Appearance of Y" → "appearance Y"
   if (n.includes(': appearance of ')) {
     return 'appearance ' + n.split(': appearance of ')[1];
   }
+  // DC format: "X - Appearance of Y" → "appearance Y"
+  if (n.includes(' - appearance of ')) {
+    return 'appearance ' + n.split(' - appearance of ')[1];
+  }
+  // DC format: "X - Disappearance of Y" → "disappearance Y"
+  if (n.includes(' - disappearance of ')) {
+    return 'disappearance ' + n.split(' - disappearance of ')[1];
+  }
   n = n.replace(/[.,:;()]/g, ' ').replace(/\s+/g, ' ').trim();
-  return n;
+  // Check alias map for events with different word ordering between calendars
+  return ALIASES[n] ?? n;
 }
+
+// Maps DC-normalized names to their Gaurabda canonical keys (word order differs)
+const ALIASES: Record<string, string> = {
+  'govardhana puja go puja go krda': 'go puja go krda govardhana puja',
+  'aksaya trtiya - candana yatra starts': 'aksaya trtiya candana yatra starts continues for 21 days',
+  'return ratha yatra': 'return ratha 8 days after ratha yatra',
+};
 
 /**
  * Get the timezone-correct date for a festival/event.
