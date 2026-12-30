@@ -1,5 +1,6 @@
+import { readFileSync } from "fs";
 import { firestore, COLLECTIONS } from "./firebase";
-import { parseAuthenticCalendar, convertToAuthenticFestivals } from "./authentnicCalendarParser";
+import { parseAuthenticCalendar, convertToAuthenticFestivals, categorizeEvent } from "./authentnicCalendarParser";
 import { parseVaishnavSongBook, convertToDevotionalSongs, knownVaishnavSongs } from "./songParser";
 import { join } from "path";
 import { FieldValue } from 'firebase-admin/firestore';
@@ -69,6 +70,7 @@ export interface Festival {
   description: string | null;
   significance: string | null;
   observances: string[] | null;
+  zoneDates?: Record<string, string>; // per-location dates (2027 onward)
 }
 
 export interface DailyVerse {
@@ -732,7 +734,7 @@ export class DatabaseStorage implements IStorage {
   // Seed data methods
   private loadVaishnavCalendar(): void {
     try {
-      console.log("Loading authentic ISKCON festivals for 2025 and 2026...");
+      console.log("Loading authentic ISKCON festivals for 2025-2027...");
       
       // Load 2025 calendar
       const calendar2025Path = join(process.cwd(), "attached_assets", "Pasted--January-02-Jan-2025-Disappearance-Day-of-Sri-Jiva-Goswami-02-Jan-2025-Disappearance-Day-of-S-1751383253600_1751383253601.txt");
@@ -769,6 +771,23 @@ export class DatabaseStorage implements IStorage {
       });
 
       console.log(`Loaded ${festivals2026.length} festivals for 2026`);
+      // Load 2027 calendar
+      const calendar2027: { name: string; date: string; zoneDates: Record<string, string> }[] = JSON.parse(
+        readFileSync(join(process.cwd(), "attached_assets", "calendar-2027.json"), "utf-8"),
+      );
+      for (const { name, date, zoneDates } of calendar2027) {
+        const [festival] = convertToAuthenticFestivals([categorizeEvent(name, date)]);
+        this.festivalsData.push({
+          ...festival,
+          id: this.festivalsData.length + 1,
+          description: festival.description || null,
+          significance: festival.significance || null,
+          observances: festival.observances || null,
+          zoneDates,
+        });
+      }
+      console.log(`Loaded ${calendar2027.length} festivals for 2027`);
+
       console.log(`Successfully loaded ${this.festivalsData.length} total authentic ISKCON festivals`);
     } catch (error) {
       console.error("Error loading calendar:", error);

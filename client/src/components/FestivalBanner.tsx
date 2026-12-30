@@ -3,51 +3,43 @@ import { useLocation } from "wouter";
 import { Sparkles, ChevronRight, ChevronLeft } from "lucide-react";
 import { useState } from "react";
 import type { Festival } from "@shared/schema";
-import { useAuth } from "@/hooks/useAuth";
-import { getEventDateForTimezone } from "@/lib/gaurabdaCalendar";
+import { getUserTimezone, getFestivalDate } from "@/lib/festivalDates";
 
 export default function FestivalBanner() {
   const [, setLocation] = useLocation();
-  const { user } = useAuth();
   const [currentIndex, setCurrentIndex] = useState(0);
 
   // Fetch more festivals to find today's events
   const { data: upcomingFestivals } = useQuery<Festival[]>({
-    queryKey: ["/api/festivals/upcoming?limit=10"],
+    queryKey: ["/api/festivals/upcoming?limit=30"],
   });
 
-  if (!upcomingFestivals || upcomingFestivals.length === 0) {
+  // Today's date and each festival's date, both where the user is
+  const userTimezone = getUserTimezone();
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: userTimezone }); // YYYY-MM-DD
+
+  const upcoming = (upcomingFestivals ?? [])
+    .flatMap(festival => {
+      const localDate = getFestivalDate(festival as Festival & { zoneDates?: Record<string, string> }, userTimezone);
+      return localDate && localDate >= todayStr ? [{ ...festival, localDate }] : [];
+    })
+    .sort((a, b) => a.localDate.localeCompare(b.localDate));
+
+  if (upcoming.length === 0) {
     return null;
   }
 
-  // Get today's date string
-  const userTimezone = user?.timezone || 'America/New_York';
-  const now = new Date();
-  const todayStr = now.toLocaleDateString('en-CA', { timeZone: userTimezone }); // YYYY-MM-DD format
-
-  // Find today's festivals using timezone-aware dates
-  const todaysFestivals = upcomingFestivals.filter(f => {
-    const tzDate = getEventDateForTimezone(f.name, userTimezone) || f.date;
-    return tzDate === todayStr;
-  });
-
   // Determine what to show: today's events or nearest upcoming
-  const festivalsToShow = todaysFestivals.length > 0 ? todaysFestivals : [upcomingFestivals[0]];
+  const todaysFestivals = upcoming.filter(f => f.localDate === todayStr);
+  const festivalsToShow = todaysFestivals.length > 0 ? todaysFestivals : [upcoming[0]];
   const isShowingToday = todaysFestivals.length > 0;
   const hasMultiple = festivalsToShow.length > 1;
 
   // Current festival to display
   const currentFestival = festivalsToShow[currentIndex % festivalsToShow.length];
 
-  // Calculate days remaining using timezone-correct date
-  const tzDateStr = getEventDateForTimezone(currentFestival.name, userTimezone) || currentFestival.date;
-  const festivalDate = new Date(tzDateStr + 'T00:00:00');
-  const todayInUserTz = new Date(now.toLocaleString('en-US', { timeZone: userTimezone }));
-  const festivalInUserTz = new Date(festivalDate.toLocaleString('en-US', { timeZone: userTimezone }));
-  const todayStart = new Date(todayInUserTz.getFullYear(), todayInUserTz.getMonth(), todayInUserTz.getDate());
-  const festivalStart = new Date(festivalInUserTz.getFullYear(), festivalInUserTz.getMonth(), festivalInUserTz.getDate());
-  const timeDiff = festivalStart.getTime() - todayStart.getTime();
-  const daysRemaining = Math.ceil(timeDiff / (1000 * 3600 * 24));
+  const daysRemaining = Math.round((Date.parse(currentFestival.localDate) - Date.parse(todayStr)) / 86_400_000);
+  const festivalDate = new Date(currentFestival.localDate + 'T00:00:00');
 
   const nextEvent = () => setCurrentIndex((i) => (i + 1) % festivalsToShow.length);
   const prevEvent = () => setCurrentIndex((i) => (i - 1 + festivalsToShow.length) % festivalsToShow.length);

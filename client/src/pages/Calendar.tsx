@@ -16,8 +16,7 @@ import {
     Star,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
-import { getEventDateForTimezone } from "@/lib/gaurabdaCalendar";
+import { getUserTimezone, getFestivalDate } from "@/lib/festivalDates";
 import LocationSelector from "@/components/LocationSelector";
 import {
     Sheet,
@@ -34,6 +33,7 @@ import {
     type EkadasiDate
 } from "@/lib/locationCalendar";
 import Logo from "@/components/Logo";
+import EkadasiInfo from "@/components/EkadasiInfo";
 
 interface Festival {
     id: number;
@@ -42,13 +42,19 @@ interface Festival {
     description: string | null;
     significance: string | null;
     observances: string[] | null;
+    zoneDates?: Record<string, string>;
+}
+
+// Ekadasis up to 2026 come from the location-based list; later years are ordinary festivals
+function isListedSeparately(festival: Festival): boolean {
+    return !festival.zoneDates && /ekadasi|ekādaśī/i.test(festival.name);
 }
 
 // Festival category detection
 function getFestivalCategory(name: string): 'appearance' | 'disappearance' | 'ekadasi' | 'festival' | 'other' {
     const lowerName = name.toLowerCase();
-    if (lowerName.includes('appearance')) return 'appearance';
     if (lowerName.includes('disappearance')) return 'disappearance';
+    if (lowerName.includes('appearance')) return 'appearance';
     if (lowerName.includes('ekadasi') || lowerName.includes('ekādaśī')) return 'ekadasi';
     if (lowerName.includes('janmashtami') || lowerName.includes('diwali') || lowerName.includes('holi') ||
         lowerName.includes('ratha') || lowerName.includes('gaura purnima') || lowerName.includes('rama navami')) return 'festival';
@@ -98,7 +104,6 @@ function CategoryIcon({ category, className = "w-5 h-5" }: { category: string; c
 
 export default function Calendar() {
     const [, setLocation] = useLocation();
-    const { user } = useAuth();
     const [currentDate, setCurrentDate] = useState(new Date());
     const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
     const [isLoadingLocation, setIsLoadingLocation] = useState(true);
@@ -142,6 +147,7 @@ export default function Calendar() {
     const handleLocationChange = (location: UserLocation) => {
         setUserLocation(location);
         localStorage.setItem('userLocationId', location.id);
+        localStorage.setItem('chosenTimezone', location.timezone);
     };
 
     // Get Ekadasis for the selected location
@@ -182,15 +188,16 @@ export default function Calendar() {
         return days;
     }, [startingDayOfWeek, daysInMonth]);
 
-    const userTimezone = user?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const userTimezone = getUserTimezone();
 
     // Group festivals by date (excluding Ekadasis), using timezone-correct dates
     const festivalsByDate = useMemo(() => {
         const map = new Map<string, Festival[]>();
         festivals
-            .filter(f => !f.name.toLowerCase().includes('ekadasi') && !f.name.toLowerCase().includes('ekādaśī'))
+            .filter(f => !isListedSeparately(f))
             .forEach(festival => {
-                const dateKey = getEventDateForTimezone(festival.name, userTimezone) || festival.date;
+                const dateKey = getFestivalDate(festival, userTimezone);
+                if (!dateKey) return;
                 if (!map.has(dateKey)) {
                     map.set(dateKey, []);
                 }
@@ -278,8 +285,11 @@ export default function Calendar() {
 
         // Include festivals from today onwards
         festivals
-            .filter(f => f.date >= today && !f.name.toLowerCase().includes('ekadasi'))
-            .forEach(f => allEvents.push({ type: 'festival', name: f.name, date: f.date, id: f.id }));
+            .filter(f => !isListedSeparately(f))
+            .forEach(f => {
+                const date = getFestivalDate(f, userTimezone);
+                if (date && date >= today) allEvents.push({ type: 'festival', name: f.name, date, id: f.id });
+            });
 
         // Include ekadasis from today onwards
         locationEkadasis
@@ -287,7 +297,7 @@ export default function Calendar() {
             .forEach(e => allEvents.push({ type: 'ekadasi', name: e.name, date: e.adjustedDate, ekadasi: e }));
 
         return allEvents.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
-    }, [festivals, locationEkadasis]);
+    }, [festivals, locationEkadasis, userTimezone]);
 
     const handleFestivalClick = (festivalId: number) => {
         setIsSheetOpen(false);
@@ -688,13 +698,14 @@ export default function Calendar() {
                                 </div>
                             </div>
                         )}
+                        {selectedDayEvents.ekadasi && <EkadasiInfo />}
 
                         {/* Other festivals */}
                         {selectedDayEvents.festivals.map((festival, idx) => {
                             const category = getFestivalCategory(festival.name);
                             return (
+                                <div key={idx} className="space-y-3">
                                 <div
-                                    key={idx}
                                     onClick={() => handleFestivalClick(festival.id)}
                                     className={`p-4 rounded-2xl border-2 cursor-pointer active:scale-[0.98] transition-transform ${getCategoryBgColor(category)}`}
                                 >
@@ -716,6 +727,8 @@ export default function Calendar() {
                                             </p>
                                         </div>
                                     </div>
+                                </div>
+                                {category === 'ekadasi' && <EkadasiInfo />}
                                 </div>
                             );
                         })}

@@ -12,8 +12,8 @@ import {
     Play
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/useAuth";
-import { getEventDateForTimezone } from "@/lib/gaurabdaCalendar";
+import { getUserTimezone, getFestivalDate } from "@/lib/festivalDates";
+import EkadasiInfo from "@/components/EkadasiInfo";
 
 interface Festival {
     id: number;
@@ -22,6 +22,7 @@ interface Festival {
     description: string | null;
     significance: string | null;
     observances: string[] | null;
+    zoneDates?: Record<string, string>;
 }
 
 const acharyaInfo: Record<string, {
@@ -275,7 +276,9 @@ const festivalInfo: Record<string, {
 };
 
 function extractAcharyaName(festivalName: string): string | null {
-    const lowerName = festivalName.toLowerCase();
+    const lowerName = festivalName.toLowerCase()
+        .replace(/gosvami/g, 'goswami')
+        .replace('srinivasa acarya', 'srinivasa acharya');
     const keywordMap: Record<string, string> = {
         'prabhupada': 'srila prabhupada',
         'bhaktivinoda': 'bhaktivinoda thakura',
@@ -351,11 +354,11 @@ function extractFestivalType(festivalName: string): string | null {
     if (n.includes('ananta caturdasi')) return 'ananta caturdasi';
     if (n.includes('caturmasya') || n.includes('caturmasya begins') || n.includes('caturmasya ends')) return 'caturmasya';
     if (n.includes('nityananda trayodasi')) return 'nityananda trayodasi';
-    if (n.includes('rama navami') || n.includes('ramacandra vijayotsava') || n.includes('ramacandra')) return 'rama navami';
+    if (n.includes('rama navami') || n.includes('ramacandra vijayotsava') || n.includes('lord sri ramacandra')) return 'rama navami';
     if (n.includes('ganga puja')) return 'ganga puja';
     if (n.includes('jagaddhatri')) return 'jagaddhatri puja';
     if (n.includes('bhisma pancaka') || n.includes('bhishma panchaka') || n.includes('vishnu panchaka')) return 'bhisma pancaka';
-    if (n.includes('saradiya rasayatra') || n.includes('rasayatra')) return 'saradiya rasayatra';
+    if (n.includes('saradiya rasayatra') || n.includes('krsna rasayatra')) return 'saradiya rasayatra';
     if (n.includes('tulasi-saligram') || n.includes('tulasi saligram') || n.includes('tulasi vivaha')) return 'tulasi-saligram vivaha';
     if (n.includes('katyayani vrata') || n.includes('katyayani')) return 'katyayani vrata';
     return null;
@@ -363,8 +366,8 @@ function extractFestivalType(festivalName: string): string | null {
 
 function getFestivalCategory(name: string): 'appearance' | 'disappearance' | 'ekadasi' | 'festival' | 'other' {
     const lowerName = name.toLowerCase();
-    if (lowerName.includes('appearance')) return 'appearance';
     if (lowerName.includes('disappearance')) return 'disappearance';
+    if (lowerName.includes('appearance')) return 'appearance';
     if (lowerName.includes('ekadasi') || lowerName.includes('ekādaśī') || lowerName.includes('ekadashi')) return 'ekadasi';
     if (lowerName.includes('janmashtami') || lowerName.includes('diwali') || lowerName.includes('holi') ||
         lowerName.includes('ratha') || lowerName.includes('gaura purnima') || lowerName.includes('rama navami') ||
@@ -388,7 +391,6 @@ function getCategoryGradient(category: string): string {
 export default function EventDetail() {
     const [, setLocation] = useLocation();
     const [match, params] = useRoute("/event/:id");
-    const { user } = useAuth();
 
     const eventId = params?.id;
 
@@ -421,15 +423,13 @@ export default function EventDetail() {
     const description = festivalDetails?.description || acharya?.description || null;
     const suggestedVideos = festivalDetails?.videos || acharya?.videos || null;
 
-    const userTimezone = user?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const tzDate = getEventDateForTimezone(festival.name, userTimezone) || festival.date;
+    const tzDate = getFestivalDate(festival, getUserTimezone()) ?? festival.date;
     const festivalDate = new Date(tzDate + 'T00:00:00');
     const formattedDate = festivalDate.toLocaleDateString('en-US', {
         weekday: 'long',
         year: 'numeric',
         month: 'long',
-        day: 'numeric',
-        timeZone: userTimezone
+        day: 'numeric'
     });
 
     const today = new Date();
@@ -507,6 +507,8 @@ export default function EventDetail() {
                         </ul>
                     </div>
                 )}
+
+                {category === 'ekadasi' && <EkadasiInfo defaultOpen />}
 
                 {/* Suggested Bhajans */}
                 {suggestedBhajans && suggestedBhajans.length > 0 && (

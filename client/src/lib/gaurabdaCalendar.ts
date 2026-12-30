@@ -2,6 +2,8 @@
 // Covers 2026 Gaurabda year
 // Zones: LA (Pacific), NYC (Eastern), Chicago (Central), Bombay (India)
 
+import { getZone, type Zone } from './calendarZone';
+
 export type CalendarZone = 'LA' | 'NYC' | 'Chicago' | 'Bombay';
 
 // Map: normalized event key → dates per zone
@@ -413,51 +415,9 @@ export const GAURABDA_EVENTS: Record<string, Partial<Record<CalendarZone, string
   'bombay [india] 18n59 72e50 +5 30': { Bombay: '2026-12-23' },
 };
 
-/**
- * Map a user's IANA timezone string to a CalendarZone.
- */
-export function getCalendarZone(timezone: string): CalendarZone {
-  if (!timezone) return 'NYC';
-  const tz = timezone.toLowerCase();
-  // Pacific time
-  if (tz === 'america/los_angeles' || tz === 'us/pacific' || tz === 'america/vancouver' ||
-      tz === 'america/tijuana' || tz === 'america/santa_isabel' || tz.includes('pacific')) {
-    return 'LA';
-  }
-  // Central time
-  if (tz === 'america/chicago' || tz === 'us/central' || tz === 'america/mexico_city' ||
-      tz === 'america/winnipeg' || tz === 'america/indiana/knox' ||
-      tz === 'america/north_dakota/center' || tz.includes('central')) {
-    return 'Chicago';
-  }
-  // Eastern time
-  if (tz === 'america/new_york' || tz === 'us/eastern' || tz === 'america/toronto' ||
-      tz === 'america/detroit' || tz === 'america/indiana/indianapolis' ||
-      tz === 'america/kentucky/louisville' || tz.includes('eastern')) {
-    return 'NYC';
-  }
-  // India time
-  if (tz === 'asia/kolkata' || tz === 'asia/calcutta' || tz === 'ist' ||
-      tz === 'asia/colombo') {
-    return 'Bombay';
-  }
-  // Mountain time (use LA as closest)
-  if (tz === 'america/denver' || tz === 'us/mountain' || tz === 'america/phoenix' ||
-      tz === 'america/boise' || tz.includes('mountain')) {
-    return 'LA';
-  }
-  // UK / Europe (use NYC as reference)
-  if (tz.startsWith('europe/') || tz.startsWith('atlantic/') || tz === 'utc' || tz === 'gmt') {
-    return 'NYC';
-  }
-  // Australia, Asia-Pacific (use Bombay as reference)
-  if (tz.startsWith('australia/') || tz.startsWith('pacific/') ||
-      (tz.startsWith('asia/') && tz !== 'asia/kolkata' && tz !== 'asia/calcutta' && tz !== 'asia/colombo')) {
-    return 'Bombay';
-  }
-  // Default: Eastern
-  return 'NYC';
-}
+const ZONE_2026: Record<Zone, CalendarZone> = {
+  NYC: 'NYC', London: 'NYC', Chicago: 'Chicago', Denver: 'LA', LA: 'LA', Anchorage: 'LA', Delhi: 'Bombay', Melbourne: 'Bombay',
+};
 
 /**
  * Normalize a festival/event name for lookup in GAURABDA_EVENTS.
@@ -510,7 +470,7 @@ const ALIASES: Record<string, string> = {
  * Falls back to the next-closest zone, then returns null if not found.
  */
 export function getEventDateForTimezone(eventName: string, timezone: string): string | null {
-  const zone = getCalendarZone(timezone);
+  const zone = ZONE_2026[getZone(timezone)];
   const key = normalizeEventName(eventName);
   const entry = GAURABDA_EVENTS[key];
   if (!entry) return null;

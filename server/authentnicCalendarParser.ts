@@ -69,7 +69,7 @@ function formatDate(dateStr: string): string {
   }
 }
 
-function categorizeEvent(eventName: string, date: string): AuthenticEvent {
+export function categorizeEvent(eventName: string, date: string): AuthenticEvent {
   const lowerName = eventName.toLowerCase();
   
   // Determine event type
