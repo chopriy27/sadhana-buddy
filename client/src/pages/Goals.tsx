@@ -105,7 +105,8 @@ export default function Goals() {
       const response = await apiRequest("PATCH", `/api/user/${user.id}/timezone`, { timezone });
       return await response.json();
     },
-    onSuccess: () => {
+    onSuccess: (_data, timezone) => {
+      localStorage.setItem('chosenTimezone', timezone);
       refreshUser();
       toast({
         title: "Timezone Updated",

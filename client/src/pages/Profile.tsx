@@ -30,6 +30,17 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
@@ -183,12 +194,7 @@ export default function Profile() {
   // Update profile mutation
   const updateProfileMutation = useMutation({
     mutationFn: async (data: { firstName: string; lastName: string }) => {
-      const response = await fetch(`/api/user/${user?.id}/profile`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      });
-      if (!response.ok) throw new Error('Failed to update profile');
+      const response = await apiRequest('PATCH', `/api/user/${user?.id}/profile`, data);
       return response.json();
     },
     onSuccess: () => {
@@ -201,6 +207,12 @@ export default function Profile() {
     },
   });
   
+  const deleteAccountMutation = useMutation({
+    mutationFn: () => apiRequest('DELETE', `/api/user/${user?.id}`),
+    onSuccess: () => logout(),
+    onError: () => toast({ title: "Could not delete your account. Please try again.", variant: "destructive" }),
+  });
+
   const handleSaveProfile = () => {
     updateProfileMutation.mutate({
       firstName: editFirstName.trim(),
@@ -661,10 +673,32 @@ export default function Profile() {
                 <LogOut className="w-4 h-4 mr-2" />
                 Sign Out
               </Button>
+
+              <AlertDialog>
+                <AlertDialogTrigger asChild>
+                  <Button variant="ghost" className="w-full mt-2 text-red-600" disabled={deleteAccountMutation.isPending}>
+                    Delete Account
+                  </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogHeader>
+                    <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                      This permanently erases your account, sadhana records, journal entries, goals and favorites. It cannot be undone.
+                    </AlertDialogDescription>
+                  </AlertDialogHeader>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction className="bg-red-600 hover:bg-red-700" onClick={() => deleteAccountMutation.mutate()}>
+                      Delete
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
             </div>
 
             <div className="text-center text-xs text-gray-400 pt-4">
-              <p>Sadhana Buddy v1.0</p>
+              <p>Sadhana Buddy v1.5</p>
               <p>Made with devotion for devotees worldwide</p>
             </div>
           </div>

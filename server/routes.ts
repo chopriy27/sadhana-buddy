@@ -1,7 +1,7 @@
 import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { verifyIdToken, isFirebaseConfigured, firestore, COLLECTIONS } from "./firebase";
+import { verifyIdToken, isFirebaseConfigured, firebaseAuth, firestore, COLLECTIONS } from "./firebase";
 import {
   insertSadhanaEntrySchema,
   insertJournalEntrySchema,
@@ -100,13 +100,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: 'User ID mismatch' });
       }
 
-      // Upsert user in database
+      // Upsert user in database, keeping the name and timezone the user has saved
+      const existing = await storage.getUser(id);
       const user = await storage.upsertUser({
         id,
         email,
-        firstName,
-        lastName,
+        firstName: existing?.firstName || firstName,
+        lastName: existing?.lastName || lastName,
         profileImageUrl,
+        timezone: existing?.timezone,
       });
 
       res.json(user);
@@ -501,6 +503,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating user goals:", error);
       res.status(500).json({ message: "Failed to update user goals" });
+    }
+  });
+
+  // Permanently delete the signed-in user's data and login
+  app.delete("/api/user/:userId", auth, async (req: Request, res) => {
+    if (!requireOwner(req, res, req.params.userId)) return;
+    // Without Admin credentials tokens are not verified, so never delete
+    if (!isFirebaseConfigured()) return res.status(503).json({ message: "Account deletion is unavailable" });
+    try {
+      await storage.deleteUserData(req.params.userId);
+      await firebaseAuth.deleteUser(req.params.userId);
+      res.status(204).end();
+    } catch (error) {
+      console.error("Error deleting account:", error);
+      res.status(500).json({ message: "Failed to delete account" });
     }
   });
 

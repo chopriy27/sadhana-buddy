@@ -150,6 +150,7 @@ export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
+  deleteUserData(userId: string): Promise<void>;
   updateUserProfilePicture(id: string, profileImageUrl: string): Promise<User>;
 
   // Sadhana Entries
@@ -261,6 +262,28 @@ export class DatabaseStorage implements IStorage {
       createdAt: data.createdAt?.toDate() || new Date(),
       updatedAt: data.updatedAt?.toDate() || new Date(),
     } as User;
+  }
+
+  async deleteUserData(userId: string): Promise<void> {
+    const owned = [
+      COLLECTIONS.sadhanaEntries,
+      COLLECTIONS.journalEntries,
+      COLLECTIONS.userChallenges,
+      COLLECTIONS.favoriteSongs,
+    ];
+    const snapshots = await Promise.all(
+      owned.map(name => firestore.collection(name).where('userId', '==', userId).get()),
+    );
+    const refs = snapshots.flatMap(snapshot => snapshot.docs.map(doc => doc.ref));
+    for (const name of [COLLECTIONS.userGoals, COLLECTIONS.userProgress, COLLECTIONS.users]) {
+      refs.push(firestore.collection(name).doc(userId));
+    }
+    // Firestore caps a batch at 500 writes
+    for (let i = 0; i < refs.length; i += 500) {
+      const batch = firestore.batch();
+      refs.slice(i, i + 500).forEach(ref => batch.delete(ref));
+      await batch.commit();
+    }
   }
 
   async upsertUser(userData: UpsertUser): Promise<User> {
